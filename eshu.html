@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Just-in-Time Access Simulator</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; background: #f7f9fc; color: #1f2937; }
+    h1 { margin-bottom: 8px; }
+    form { display: flex; gap: 10px; flex-wrap: wrap; background: #fff; padding: 16px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 24px; }
+    input, select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #d1d5db; font-size: 14px; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+    button.deny { background: #dc2626; }
+    button.refresh { background: #4b5563; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #e5e7eb; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+    th { background: #f3f4f6; }
+    .badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    .Pending { background: #fef3c7; color: #92400e; }
+    .Approved { background: #dcfce7; color: #166534; }
+    .Expired { background: #e5e7eb; color: #374151; }
+    .Denied { background: #fee2e2; color: #991b1b; }
+    .inline { display: inline; }
+  </style>
+</head>
+<body>
+  <h1>Just-in-Time Access Simulator</h1>
+  <p>Request, approve, and auto-expire elevated access backed by Azure Table Storage.</p>
+
+  <form action="/request" method="POST">
+    <input type="text" name="user" placeholder="User email or name" required />
+    <select name="role" required>
+      <option value="Contributor">Contributor</option>
+      <option value="Production-DB-Admin">Production-DB-Admin</option>
+      <option value="Security-Auditor">Security-Auditor</option>
+    </select>
+    <select name="duration" required>
+      <option value="1">1 minute (demo)</option>
+      <option value="5">5 minutes</option>
+      <option value="15">15 minutes</option>
+      <option value="60">60 minutes</option>
+    </select>
+    <button type="submit">Request Access</button>
+  </form>
+
+  <button class="refresh" onclick="window.location.reload()">Refresh Status</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>User</th>
+        <th>Role</th>
+        <th>Duration</th>
+        <th>Status</th>
+        <th>Remaining</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in requests %}
+      <tr>
+        <td>{{ r.user }}</td>
+        <td>{{ r.role }}</td>
+        <td>{{ r.duration }} min</td>
+        <td><span class="badge {{ r.status }}">{{ r.status }}</span></td>
+        <td>{{ r.remaining if r.remaining else "-" }}</td>
+        <td>
+          {% if r.status == "Pending" %}
+            <form class="inline" action="/approve/{{ r.id }}" method="POST">
+              <button type="submit">Approve</button>
+            </form>
+            <form class="inline" action="/deny/{{ r.id }}" method="POST">
+              <button class="deny" type="submit">Deny</button>
+            </form>
+          {% else %}
+            -
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6">No access requests yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
