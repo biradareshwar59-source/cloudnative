@@ -1,6 +1,7 @@
 import os
 import json
-import requests
+import urllib.request
+import urllib.error
 import azure.functions as func
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
@@ -33,19 +34,24 @@ def detect_objects(req: func.HttpRequest) -> func.HttpResponse:
         )
 
     analyze_url = f"{endpoint}/computervision/imageanalysis:analyze?api-version=2024-02-01&features=objects"
-    headers = {"Ocp-Apim-Subscription-Key": key, "Content-Type": "application/json"}
+    payload = json.dumps({"url": image_url}).encode("utf-8")
+    request = urllib.request.Request(
+        analyze_url,
+        data=payload,
+        headers={"Ocp-Apim-Subscription-Key": key, "Content-Type": "application/json"},
+        method="POST",
+    )
 
     try:
-        res = requests.post(analyze_url, headers=headers, json={"url": image_url}, timeout=15)
-        res.raise_for_status()
-        data = res.json()
+        with urllib.request.urlopen(request, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
         objects = data.get("objectsResult", {}).get("values", [])
         return func.HttpResponse(
             json.dumps({"objects": objects, "count": len(objects)}),
             status_code=200,
             mimetype="application/json",
         )
-    except requests.RequestException as e:
+    except urllib.error.URLError as e:
         return func.HttpResponse(
             json.dumps({"error": str(e)}),
             status_code=502,
